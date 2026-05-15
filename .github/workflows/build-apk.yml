@@ -1,0 +1,64 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:   # lets you trigger it manually from GitHub
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Check out the repo
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. Set up Node.js
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # 3. Install npm dependencies (Capacitor, etc.)
+      - name: Install dependencies
+        run: npm install
+
+      # 4. Sync web assets into the Android project
+      - name: Capacitor sync
+        run: npx cap sync android
+
+      # 5. Set up Java 17 (required by modern Android Gradle Plugin)
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      # 6. Cache Gradle files to speed up future builds
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+
+      # 7. Make gradlew executable
+      - name: Make gradlew executable
+        run: chmod +x android/gradlew
+
+      # 8. Build the debug APK
+      - name: Build debug APK
+        run: |
+          cd android
+          ./gradlew assembleDebug --no-daemon
+
+      # 9. Upload APK as a downloadable artifact
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: spur-gear-calculator-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
